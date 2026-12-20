@@ -1,4 +1,8 @@
-import { editor, takeCursor } from "./deps/scrapbox-dom.ts";
+import {
+  addCursorChangeListener,
+  editor,
+  removeCursorChangeListener,
+} from "./deps/scrapbox-dom.ts";
 
 export interface Button {
   text: string;
@@ -21,7 +25,6 @@ export const createPopupMenuBar = () => {
   const { popupMenu, render } = createPopupContainer();
   editor()?.append?.(popupMenu);
 
-  const cursor = takeCursor();
   const callback = () => {
     requestAnimationFrame(() => {
       const cursorDOM = document.getElementsByClassName(
@@ -33,7 +36,7 @@ export const createPopupMenuBar = () => {
       }px`;
     });
   };
-  cursor.addChangeListener(callback);
+  addCursorChangeListener(callback);
 
   return {
     render,
@@ -43,7 +46,7 @@ export const createPopupMenuBar = () => {
     toggle: () => popupMenu.hidden = !popupMenu.hidden,
     dispose: () => {
       popupMenu.remove();
-      cursor.removeChangeListener(callback);
+      removeCursorChangeListener(callback);
     },
   };
 };

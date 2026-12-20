@@ -1,1 +1,1 @@
-export * from "https://raw.githubusercontent.com/takker99/scrapbox-userscript-std/0.24.3/browser/websocket/mod.ts";
+export * from "jsr:@cosense/std@0.33.0/browser/websocket";

@@ -1,6 +1,6 @@
 import { Answer, ask } from "./ask.ts";
 import { createPopupMenuBar } from "./popupBar.ts";
-import { insertText, Scrapbox, takeStores } from "./deps/scrapbox-dom.ts";
+import { insertText, Scrapbox } from "./deps/scrapbox-dom.ts";
 import {
   BaseLine,
   getIndentCount,
@@ -12,6 +12,13 @@ import { questionToScrapbox } from "./questionToScrapbox.ts";
 import { writeAfter } from "./writeAfter.ts";
 import { makePlain } from "./makePlain.ts";
 import { isComment } from "./isComment.ts";
+import {
+  getCursorPosition,
+  getSelectedText,
+  getSelectionRange,
+  hasSelectionAll,
+  normalizeSelectionRange,
+} from "./selection.ts";
 import { GMFetchNotAvailableError, ResponseError, Result } from "./types.ts";
 declare const scrapbox: Scrapbox;
 
@@ -38,11 +45,11 @@ export const startTalk = async (
 ): Promise<StartTalkResult | undefined> => {
   const lines = scrapbox.Page.lines;
   if (!lines) return;
-  const { cursor, selection } = takeStores();
-  const selectAll = init?.entire || selection.hasSelectionAll();
+  const selectionRange = getSelectionRange();
+  const selectAll = init?.entire || hasSelectionAll(selectionRange, lines);
   const initialText = selectAll
     ? lines.map((line) => line.text).join("\n")
-    : selection.getSelectedText();
+    : getSelectedText(selectionRange, lines);
 
   const botIcon = init?.botIcon ?? "[/nishio/nisbot.icon]";
 
@@ -63,7 +70,7 @@ export const startTalk = async (
 
   let talkId_ = init?.talkId || findTalkId(initialText) ||
     (selectAll ? "" : findTalkId(
-      lines.slice(0, 1 + cursor.getPosition().line).map((line) => line.text)
+      lines.slice(0, 1 + getCursorPosition().line).map((line) => line.text)
         .join("\n"),
     ));
   const newTalkId = !talkId_;
@@ -108,7 +115,7 @@ export const startTalk = async (
 
   /** talk ID */
   const talkId = talkId_;
-  const range = selection.normalizeOrder(selection.getRange());
+  const range = normalizeSelectionRange(getSelectionRange());
   let lastInsertedNo = selectAll ? lines.length - 1 : range.end.line;
   let lastInsertedLine: BaseLine = lines[lastInsertedNo];
   let indent = selectAll ? "" : " ".repeat(
@@ -234,7 +241,8 @@ export const startTalk = async (
         lastInsertedLine,
         lastInsertedNo,
       );
-      lastInsertedLine = lines[lastInsertedNo];
+      lastInsertedLine = scrapbox.Page.lines?.[lastInsertedNo] ??
+        lastInsertedLine;
     }
 
     render(
@@ -258,7 +266,8 @@ export const startTalk = async (
             lastInsertedLine,
             lastInsertedNo,
           );
-          lastInsertedLine = lines[lastInsertedNo];
+          lastInsertedLine = scrapbox.Page.lines?.[lastInsertedNo] ??
+            lastInsertedLine;
 
           await sendAndWrite(button);
         },
@@ -271,7 +280,8 @@ export const startTalk = async (
   const ask_ = async () => {
     if (scrapbox.Layout !== "page") return;
     const lines = scrapbox.Page.lines;
-    const cursorLineNo = cursor.getPosition().line;
+    if (!lines) return;
+    const cursorLineNo = getCursorPosition().line;
     const [answer, startLineNo, endLineNo] = readAnswer(
       lines,
       cursorLineNo,
@@ -298,7 +308,8 @@ export const startTalk = async (
       lastInsertedLine,
       lastInsertedNo,
     );
-    lastInsertedLine = lines[lastInsertedNo];
+    lastInsertedLine = scrapbox.Page.lines?.[lastInsertedNo] ??
+      lastInsertedLine;
   }
   await sendAndWrite(initialText);
 
